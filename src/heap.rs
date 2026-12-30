@@ -102,3 +102,48 @@ impl<T: PartialOrd> Heap<T> {
  }
 
  
+
+#[cfg(test)]
+mod more_tests {
+    use super::Heap;
+
+    fn random_values(len: usize, state: &mut u64) -> Vec<i64> {
+        (0..len).map(|_| {
+            *state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (*state >> 33) as i64 % 100
+        }).collect()
+    }
+
+    #[test]
+    fn heapify_pops_in_descending_order() {
+        let mut state = 7;
+        for len in 0..200 {
+            let items = random_values(len, &mut state);
+            let mut expected = items.clone();
+            expected.sort_unstable_by(|a, b| b.cmp(a));
+
+            let mut heap = Heap::new(items);
+            for value in expected {
+                assert_eq!(heap.remove(), Some(value), "len {len}");
+            }
+            assert_eq!(heap.remove(), None);
+        }
+    }
+
+    #[test]
+    fn insert_pops_in_descending_order() {
+        let mut state = 11;
+        let items = random_values(300, &mut state);
+        let mut expected = items.clone();
+        expected.sort_unstable_by(|a, b| b.cmp(a));
+
+        let mut heap = Heap::new(Vec::new());
+        for item in items {
+            heap.insert(item);
+        }
+        assert_eq!(heap.size(), 300);
+        for value in expected {
+            assert_eq!(heap.remove(), Some(value));
+        }
+    }
+}

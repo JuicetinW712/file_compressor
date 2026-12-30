@@ -75,3 +75,57 @@ impl<W: Write> Drop for BitWriter<W> {
         let _ = self.flush();
     }
 }
+#[cfg(test)]
+mod tests {
+    use crate::bitreader::BitReader;
+    use crate::bitwriter::BitWriter;
+    use std::io::ErrorKind;
+
+    #[test]
+    fn mixed_round_trip() {
+        let mut out = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut out);
+            writer.write_bit(true).unwrap();
+            writer.write_u16(0xBEEF).unwrap();
+            writer.write_u8(0x5A).unwrap();
+            writer.write_bit(false).unwrap();
+            writer.flush().unwrap();
+        }
+
+        let mut reader = BitReader::new(&out[..]);
+        assert_eq!(reader.read_bit().unwrap(), 1);
+        assert_eq!(reader.read_u16().unwrap(), 0xBEEF);
+        assert_eq!(reader.read_byte().unwrap(), 0x5A);
+        assert_eq!(reader.read_bit().unwrap(), 0);
+    }
+
+    #[test]
+    fn reading_past_the_end_is_an_eof_error() {
+        let mut out = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut out);
+            writer.write_u8(0xFF).unwrap();
+            writer.flush().unwrap();
+        }
+
+        let mut reader = BitReader::new(&out[..]);
+        for _ in 0..8 {
+            reader.read_bit().unwrap();
+        }
+        let error = reader.read_bit().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnexpectedEof);
+    }
+
+    #[test]
+    fn partial_byte_is_zero_padded() {
+        let mut out = Vec::new();
+        {
+            let mut writer = BitWriter::new(&mut out);
+            writer.write_bit(true).unwrap();
+            writer.write_bit(true).unwrap();
+            writer.flush().unwrap();
+        }
+        assert_eq!(out, vec![0b1100_0000]);
+    }
+}

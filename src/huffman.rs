@@ -238,3 +238,77 @@ mod tests {
         assert_eq!(result.get_copy(), count(&data).get_copy());
     }
 }
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+    use crate::tests::TempDir;
+    use std::fs;
+
+    fn noise(len: usize, modulus: u32) -> Vec<u8> {
+        let mut state = 5u32;
+        (0..len).map(|_| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            ((state >> 16) % modulus) as u8
+        }).collect()
+    }
+
+    #[test]
+    fn frequency_table_matches_naive_count() {
+        let dir = TempDir::new("freq_table");
+        let path = dir.path("in");
+        let data = noise(500_000, 200);
+        fs::write(&path, &data).unwrap();
+
+        let counts = Huffman::create_freq_table(&File::open(&path).unwrap()).unwrap();
+        let mut expected = [0usize; 256];
+        for &b in &data {
+            expected[b as usize] += 1;
+        }
+        assert_eq!(counts.get_copy(), expected);
+    }
+
+    #[test]
+    fn root_frequency_equals_input_length() {
+        let dir = TempDir::new("root_freq");
+        let path = dir.path("in");
+        let data = noise(70_000, 50);
+        fs::write(&path, &data).unwrap();
+
+        let root = Huffman::build_tree(&mut Huffman::create_node_heap(&path).unwrap());
+        assert_eq!(root.get_freq(), data.len());
+    }
+
+    #[test]
+    fn codes_satisfy_kraft_equality() {
+        let dir = TempDir::new("kraft");
+        let path = dir.path("in");
+        fs::write(&path, noise(50_000, 200)).unwrap();
+
+        let root = Huffman::build_tree(&mut Huffman::create_node_heap(&path).unwrap());
+        let codes = Huffman::generate_codes(&root);
+        // A complete prefix code has code lengths whose 2^-len terms sum to 1
+        let sum: f64 = (0..=255u8)
+            .filter_map(|b| codes.get(b).as_ref().map(|c| 0.5f64.powi(c.len() as i32)))
+            .sum();
+        assert!((sum - 1.0).abs() < 1e-9, "sum was {sum}");
+    }
+
+    #[test]
+    fn large_file_compresses() {
+        let dir = TempDir::new("large_round_trip");
+        let (input, output) = (dir.path("in"), dir.path("out"));
+        let data = noise(400_000, 100);
+        fs::write(&input, &data).unwrap();
+
+        Huffman::encode(&input, &output).unwrap();
+        assert!(fs::metadata(&output).unwrap().len() < data.len() as u64);
+    }
+
+    #[test]
+    fn encode_missing_file_is_an_error() {
+        let dir = TempDir::new("missing");
+        let result = Huffman::encode(&dir.path("nope"), &dir.path("out"));
+        assert!(result.is_err());
+    }
+}

@@ -236,3 +236,74 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::InvalidData);
     }
 }
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+
+    fn encode(data: &[u8]) -> Vec<u8> {
+        let mut encoded = Vec::new();
+        LZSS::write_output(&mut &data[..], &mut encoded).unwrap();
+        encoded
+    }
+
+    fn decode(encoded: &[u8]) -> std::io::Result<Vec<u8>> {
+        let mut decoded = Vec::new();
+        LZSS::read_input(&mut &encoded[..], &mut decoded)?;
+        Ok(decoded)
+    }
+
+    fn noise(len: usize, modulus: u32) -> Vec<u8> {
+        let mut state = 99u32;
+        (0..len).map(|_| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            ((state >> 16) % modulus) as u8
+        }).collect()
+    }
+
+    #[test]
+    fn round_trips_boundary_sizes() {
+        for len in [1, 2, 3, 14, 15, 16, 17, 4094, 4095, 4096, 4097, 8191, 8192, 8193] {
+            let data = noise(len, 3);
+            assert!(decode(&encode(&data)).unwrap() == data, "len {len}");
+        }
+    }
+
+    #[test]
+    fn round_trips_maximum_length_matches() {
+        let data = vec![7u8; 1000];
+        assert!(decode(&encode(&data)).unwrap() == data);
+    }
+
+    // Slow in debug builds: run with `cargo test --release -- --ignored`
+    #[test]
+    #[ignore]
+    fn round_trips_across_encoder_chunks() {
+        let data = noise(BUFFER_SIZE * 2 + 17, 5);
+        assert!(decode(&encode(&data)).unwrap() == data);
+    }
+
+    #[test]
+    fn truncated_input_yields_a_prefix() {
+        let data = noise(5000, 4);
+        let encoded = encode(&data);
+        for cut in 0..encoded.len() {
+            // Truncation may end mid-token; it must never panic or invent bytes
+            let mut decoded = Vec::new();
+            let _ = LZSS::read_input(&mut &encoded[..cut], &mut decoded);
+            assert!(data.starts_with(&decoded), "cut {cut}");
+        }
+    }
+
+    #[test]
+    fn corrupted_input_does_not_panic() {
+        let data = noise(3000, 4);
+        let encoded = encode(&data);
+        for i in 0..encoded.len() {
+            let mut corrupted = encoded.clone();
+            corrupted[i] ^= 0xA5;
+            let mut decoded = Vec::new();
+            let _ = LZSS::read_input(&mut &corrupted[..], &mut decoded);
+        }
+    }
+}
