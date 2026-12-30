@@ -11,11 +11,9 @@ impl<T: PartialOrd> Heap<T> {
     }
 
     fn heapify(&mut self) {
-        if self.size() != 0 {
-            for i in (0..=(self.size()/2 - 1)).rev() {
-                self.sift_down(i)
-            }
-        } 
+        for i in (0..self.size() / 2).rev() {
+            self.sift_down(i)
+        }
     }
 
     /// Insert an item into the heap
@@ -88,6 +86,13 @@ impl<T: PartialOrd> Heap<T> {
     assert_eq!(heap.remove(), Some(4));
     assert_eq!(heap.remove(), Some(3));
     assert_eq!(heap.remove(), Some(2));
+ }
+
+ #[test]
+ fn test_single_item() {
+    let mut heap = Heap::new(vec![1]);
+    assert_eq!(heap.remove(), Some(1));
+    assert_eq!(heap.remove(), None);
  }
 
  #[test]

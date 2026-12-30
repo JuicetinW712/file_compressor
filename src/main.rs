@@ -3,6 +3,7 @@ mod fileops;
 mod bitwriter;
 mod bitreader;
 mod ui;
+#[cfg(test)]
 mod tests;
 mod map;
 mod heap;
@@ -16,7 +17,7 @@ use crossterm::{
 };
 use ratatui::{widgets::{Block, Borders, BorderType}, prelude::{Alignment, Constraint, Direction, Layout}, style::{Style, Color}};
 use ratatui::{
-    prelude::{CrosstermBackend, Stylize, Terminal},
+    prelude::{CrosstermBackend, Terminal},
     widgets::Paragraph,
 };
 use std::io::{stderr, Result};

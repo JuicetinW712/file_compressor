@@ -40,10 +40,9 @@ impl<T> ByteMap<T>
     pub fn modify_or_default<F>(&mut self, idx: u8, closure: F, default: T) 
         where F: FnOnce(&mut T)
     {
-        if self.map[idx as usize].is_none() {
-            self.map[idx as usize] = Some(default);
-        } else {
-            closure(&mut self.map[idx as usize].unwrap());
+        match &mut self.map[idx as usize] {
+            Some(value) => closure(value),
+            empty => *empty = Some(default),
         }
     }
 }
@@ -78,6 +77,13 @@ impl CountMap {
 
     #[inline]
     pub fn get_copy(&self) -> [usize; 256] {
-        self.map.clone()
+        self.map
+    }
+
+    /// Iterates over every byte that occurred at least once, with its count
+    pub fn iter(&self) -> impl Iterator<Item = (u8, usize)> + '_ {
+        (0u8..=255)
+            .zip(self.map.iter().copied())
+            .filter(|&(_, count)| count > 0)
     }
 }

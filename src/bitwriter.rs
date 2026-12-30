@@ -1,4 +1,4 @@
-use std::io::{Write, BufWriter, Error, Result};
+use std::io::{Write, Result};
 
 pub struct BitWriter<W: Write> {
     inner: W,
@@ -71,6 +71,7 @@ impl<W: Write> BitWriter<W> {
 
 impl<W: Write> Drop for BitWriter<W> {
     fn drop(&mut self) {
-        self.flush();
+        // Errors can't be returned from drop; call `flush` directly to handle them
+        let _ = self.flush();
     }
 }
